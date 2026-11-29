@@ -38,7 +38,7 @@ uint64_t nanosectime(struct timespec t);
 * @return struct measurement containing the measurement with the following fields:
 *      double baseline - the average time (ns) taken to preform the measured operation without memory access.
 *      double access_time - the average time (ns) taken to preform the measured operation with memory access.
-*      uint64_t rnd - the variable used to randomly access the array, returned to prevent compiler optimizations.
+*      uint64_t rnd - the accumulated value, returned to keep the measured work observable.
 */
 struct measurement measure_sequential_latency(uint64_t repeat, array_element_t* arr, uint64_t arr_size, uint64_t zero);
 

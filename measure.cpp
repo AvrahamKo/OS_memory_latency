@@ -3,6 +3,8 @@
 #include "memory_latency.h"
 #include "measure.h"
 
+#include <chrono>
+
 #define GALOIS_POLYNOMIAL ((1ULL << 63) | (1ULL << 62) | (1ULL << 60) | (1ULL << 59))
 
 /**
@@ -17,37 +19,35 @@
  *      uint64_t rnd - the variable used to randomly access the array, returned to prevent compiler optimizations.
  */
 struct measurement measure_latency(uint64_t repeat, array_element_t* arr, uint64_t arr_size, uint64_t zero){
+    using Clock = std::chrono::steady_clock;
+    using Nanoseconds = std::chrono::duration<double, std::nano>;
     repeat = arr_size > repeat ? arr_size:repeat; // Make sure repeat >= arr_size
 
     // Baseline measurement:
-    struct timespec t0;
-    timespec_get(&t0, TIME_UTC);
-    register uint64_t rnd=12345;
-    for (register uint64_t i = 0; i < repeat; i++)
+    const auto t0 = Clock::now();
+    uint64_t rnd=12345;
+    for (uint64_t i = 0; i < repeat; i++)
     {
-        register uint64_t index = rnd % arr_size;
+        const uint64_t index = rnd % arr_size;
         rnd ^= index & zero;
         rnd = (rnd >> 1) ^ ((0-(rnd & 1)) & GALOIS_POLYNOMIAL);  // Advance rnd pseudo-randomly (using Galois LFSR)
     }
-    struct timespec t1;
-    timespec_get(&t1, TIME_UTC);
+    const auto t1 = Clock::now();
 
     // Memory access measurement:
-    struct timespec t2;
-    timespec_get(&t2, TIME_UTC);
     rnd=(rnd & zero) ^ 12345;
-    for (register uint64_t i = 0; i < repeat; i++)
+    const auto t2 = Clock::now();
+    for (uint64_t i = 0; i < repeat; i++)
     {
-        register uint64_t index = rnd % arr_size;
+        const uint64_t index = rnd % arr_size;
         rnd ^= arr[index] & zero;
         rnd = (rnd >> 1) ^ ((0-(rnd & 1)) & GALOIS_POLYNOMIAL);  // Advance rnd pseudo-randomly (using Galois LFSR)
     }
-    struct timespec t3;
-    timespec_get(&t3, TIME_UTC);
+    const auto t3 = Clock::now();
 
     // Calculate baseline and memory access times:
-    double baseline_per_cycle=(double)(nanosectime(t1)- nanosectime(t0))/(repeat);
-    double memory_per_cycle=(double)(nanosectime(t3)- nanosectime(t2))/(repeat);
+    const double baseline_per_cycle = Nanoseconds(t1 - t0).count() / repeat;
+    const double memory_per_cycle = Nanoseconds(t3 - t2).count() / repeat;
     struct measurement result;
 
     result.baseline = baseline_per_cycle;
